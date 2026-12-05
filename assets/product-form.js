@@ -568,6 +568,7 @@ class ProductFormComponent extends Component {
       .catch((error) => {
         console.error(error);
         deferredEventPromise.reject(error);
+        this.#showNetworkError();
 
         this.dispatchEvent(
           new CartErrorEvent({
@@ -712,6 +713,7 @@ class ProductFormComponent extends Component {
       .catch((error) => {
         console.error(error);
         deferredEventPromise.reject(error);
+        this.#showNetworkError();
 
         this.dispatchEvent(
           new CartErrorEvent({
@@ -720,6 +722,31 @@ class ProductFormComponent extends Component {
           })
         );
       });
+  }
+
+  /**
+   * Shows the add-to-cart error text when the request never got a cart response
+   * (offline, timeout, unparseable body), so the shopper knows to retry.
+   */
+  #showNetworkError() {
+    const { addToCartTextError } = this.refs;
+    const message = Theme.translations.add_to_cart_error;
+    if (!addToCartTextError || !message) return;
+
+    addToCartTextError.classList.remove('hidden');
+    const textNode = addToCartTextError.childNodes[2];
+    if (textNode) {
+      textNode.textContent = message;
+    } else {
+      addToCartTextError.appendChild(document.createTextNode(message));
+    }
+    this.#setLiveRegionText(message);
+
+    if (this.#timeout) clearTimeout(this.#timeout);
+    this.#timeout = setTimeout(() => {
+      addToCartTextError.classList.add('hidden');
+      this.#clearLiveRegionText();
+    }, ERROR_MESSAGE_DISPLAY_DURATION);
   }
 
   /**
