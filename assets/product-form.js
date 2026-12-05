@@ -453,6 +453,7 @@ class ProductFormComponent extends Component {
     );
 
     const fetchCfg = fetchConfig('javascript', { body: formData });
+    let receivedCartResponse = false;
 
     fetch(Theme.routes.cart_add_url, {
       ...fetchCfg,
@@ -463,6 +464,7 @@ class ProductFormComponent extends Component {
     })
       .then((response) => response.json())
       .then(async (response) => {
+        receivedCartResponse = true;
         if (response.status) {
           this.dispatchEvent(
             new CartErrorEvent({
@@ -568,7 +570,8 @@ class ProductFormComponent extends Component {
       .catch((error) => {
         console.error(error);
         deferredEventPromise.reject(error);
-        this.#showNetworkError();
+        // A failure after Shopify answered (e.g. the cart refresh) doesn't mean the add failed.
+        if (!receivedCartResponse) this.#showNetworkError();
 
         this.dispatchEvent(
           new CartErrorEvent({
@@ -622,6 +625,7 @@ class ProductFormComponent extends Component {
       })),
       sections: cartItemComponentsSectionIds.join(','),
     };
+    let receivedCartResponse = false;
 
     fetch(Theme.routes.cart_add_url, {
       method: 'POST',
@@ -633,6 +637,7 @@ class ProductFormComponent extends Component {
     })
       .then((response) => response.json())
       .then(async (response) => {
+        receivedCartResponse = true;
         if (response.status) {
           this.dispatchEvent(
             new CartErrorEvent({
@@ -713,7 +718,7 @@ class ProductFormComponent extends Component {
       .catch((error) => {
         console.error(error);
         deferredEventPromise.reject(error);
-        this.#showNetworkError();
+        if (!receivedCartResponse) this.#showNetworkError();
 
         this.dispatchEvent(
           new CartErrorEvent({
