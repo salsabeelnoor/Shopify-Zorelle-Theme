@@ -307,11 +307,12 @@ export class CartItemsComponent extends createViewEventElement(Component) {
       completeQuantityUpdate = () => resolve();
     });
     CartItemsComponent.#pendingQuantityUpdates.add(quantityUpdate);
+    const { line, quantity } = config;
+    let receivedCartResponse = false;
 
     try {
       this.#disableCartItems();
 
-      const { line, quantity } = config;
       const { cartTotal } = this.refs;
 
       const cartItemsComponents = document.querySelectorAll('cart-items-component');
@@ -348,6 +349,7 @@ export class CartItemsComponent extends createViewEventElement(Component) {
       const response = await fetch(`${Theme.routes.cart_change_url}`, fetchConfig('json', { body }));
       const responseText = await response.text();
       const parsedResponseText = JSON.parse(responseText);
+      receivedCartResponse = true;
 
       resetShimmer(this);
 
@@ -407,6 +409,9 @@ export class CartItemsComponent extends createViewEventElement(Component) {
     } catch (error) {
       console.error(error);
       deferredUpdatePromise.reject(error);
+      // Only a failed request leaves the cart unchanged. A failure after the response
+      // (e.g. the morph) means the quantity was saved, so it must not be reverted.
+      if (!receivedCartResponse) this.#showLineNetworkError(line);
 
       this.dispatchEvent(
         new CartErrorEvent({
@@ -423,6 +428,26 @@ export class CartItemsComponent extends createViewEventElement(Component) {
         completeQuantityUpdate();
       }
     }
+  }
+
+  /**
+   * Reverts a line's quantity input and shows the line error after a request that got no
+   * cart response, so the field never shows a quantity the cart didn't save.
+   * @param {number} line - The 1-based cart line.
+   */
+  #showLineNetworkError(line) {
+    resetShimmer(this);
+
+    const quantityInput = this.refs.quantitySelectors?.[line - 1]?.querySelector('input');
+    if (quantityInput) quantityInput.value = quantityInput.defaultValue;
+
+    const cartItemError = this.refs[`cartItemError-${line}`];
+    const cartItemErrorContainer = this.refs[`cartItemErrorContainer-${line}`];
+    const message = Theme.translations.cart_update_error;
+    if (!(cartItemError instanceof HTMLElement) || !(cartItemErrorContainer instanceof HTMLElement) || !message) return;
+
+    cartItemError.textContent = message;
+    cartItemErrorContainer.classList.remove('hidden');
   }
 
   /**
